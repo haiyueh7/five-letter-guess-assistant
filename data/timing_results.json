@@ -1,0 +1,70 @@
+{
+  "machine": "arm64 / Python 3.9.6",
+  "G": 5189,
+  "A": 1698,
+  "table_numpy_s": 2.58,
+  "table_python_s_estimated": 40.5,
+  "per_turn": [
+    {
+      "candidates": 50,
+      "frequency_ms": 0.12,
+      "entropy_table_ms": 12.6,
+      "entropy_python_s_estimated": 1.26
+    },
+    {
+      "candidates": 200,
+      "frequency_ms": 0.47,
+      "entropy_table_ms": 17.6,
+      "entropy_python_s_estimated": 4.92
+    },
+    {
+      "candidates": 800,
+      "frequency_ms": 1.82,
+      "entropy_table_ms": 35.9,
+      "entropy_python_s_estimated": 19.08
+    },
+    {
+      "candidates": 1698,
+      "frequency_ms": 3.76,
+      "entropy_table_ms": 67.6,
+      "entropy_python_s_estimated": 40.86
+    }
+  ],
+  "full_benchmark": {
+    "frequency": {
+      "mean_guesses": 3.5224,
+      "worst": 10,
+      "solved_within_6": 1684,
+      "games": 1698,
+      "seconds": 0.2,
+      "distribution": {
+        "1": 1,
+        "2": 134,
+        "3": 796,
+        "4": 580,
+        "5": 139,
+        "6": 34,
+        "7": 10,
+        "8": 2,
+        "9": 1,
+        "10": 1
+      },
+      "opening": "stare"
+    },
+    "entropy": {
+      "mean_guesses": 3.3286,
+      "worst": 6,
+      "solved_within_6": 1698,
+      "games": 1698,
+      "seconds": 28.5,
+      "distribution": {
+        "2": 67,
+        "3": 1031,
+        "4": 576,
+        "5": 23,
+        "6": 1
+      },
+      "opening": "tares"
+    }
+  }
+}
