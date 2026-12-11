@@ -17,6 +17,7 @@ from collections import Counter
 import pandas as pd
 import streamlit as st
 
+from guess_assistant.assistant import Analysis, Assistant, expanded_vocabulary
 from guess_assistant.feedback import GRAY, GREEN, YELLOW, Feedback
 from guess_assistant.game import GameState, InconsistentFeedbackError
 from guess_assistant.patterns import PatternTable
@@ -36,18 +37,31 @@ def load():
     return vocab, PatternTable(vocab)
 
 
+@st.cache_resource(show_spinner="No answer-pool word fits; building the table for all 5,189 words (a few seconds)...")
+def load_expanded():
+    full = expanded_vocabulary(vocab)
+    return full, PatternTable(full)
+
+
 vocab, table = load()
-strategies = {"Expected information (entropy)": EntropyStrategy(table), "Letter frequency (baseline)": FrequencyStrategy()}
+assistant = Assistant(vocab, table, expanded_loader=load_expanded)
+STRATEGY_NAMES = {"Expected information (entropy)": "entropy", "Letter frequency (baseline)": "frequency"}
+FALLBACK_NOTE = (
+    "No word in the 1,698-word answer pool fits this feedback, so the answer is probably an uncommon word "
+    "(for example, \"zilch\" never appears in the five novels). Now searching all 5,189 allowed words."
+)
 
 if "history" not in st.session_state:
     st.session_state.history = []  # list of (guess, feedback-string)
 
 
-def current_state() -> GameState:
-    state = GameState.new(vocab)
-    for guess, fb in st.session_state.history:
-        state = state.apply(guess, Feedback.from_string(fb), table)
-    return state
+def parsed_history(extra=None):
+    pairs = [(g, Feedback.from_string(fb)) for g, fb in st.session_state.history]
+    return pairs + ([extra] if extra else [])
+
+
+def current_analysis() -> Analysis:
+    return assistant.analyse(parsed_history())
 
 
 def tiles(word: str, fb: Feedback) -> str:
@@ -76,11 +90,14 @@ solve_tab, explain_tab, compare_tab, data_tab = st.tabs(["Solve", "Explain a gue
 # ---------------------------------------------------------------- Solve
 with solve_tab:
     try:
-        state = current_state()
+        analysis = current_analysis()
     except InconsistentFeedbackError as exc:
-        st.error(f"{exc}. Remove the last guess and check the colours.")
+        st.error(f"{exc}. Removed the last guess; please check the colours.")
         st.session_state.history.pop()
-        state = current_state()
+        analysis = current_analysis()
+    state = analysis.state
+    if analysis.expanded:
+        st.info(FALLBACK_NOTE)
 
     left, right = st.columns([1, 1])
     with left:
@@ -100,11 +117,11 @@ with solve_tab:
             else:
                 fb = Feedback(tuple(COLOUR_NAMES[c] for c in colours))
                 try:
-                    state.apply(guess, fb, table)
+                    assistant.analyse(parsed_history((guess, fb)))
                     st.session_state.history.append((guess, fb.to_string()))
                     st.rerun()
                 except InconsistentFeedbackError:
-                    st.error("No answer in the pool matches that feedback. Check the colours.")
+                    st.error("No allowed word matches that feedback, even outside the answer pool. Check the colours.")
         b1, b2 = st.columns(2)
         if b1.button("Undo last", disabled=not st.session_state.history):
             st.session_state.history.pop()
@@ -115,8 +132,8 @@ with solve_tab:
 
     with right:
         st.subheader("What to guess next")
-        name = st.radio("Strategy", list(strategies), horizontal=True)
-        ranked = strategies[name].rank(state, 10)
+        name = st.radio("Strategy", list(STRATEGY_NAMES), horizontal=True)
+        ranked = analysis.strategy(STRATEGY_NAMES[name]).rank(state, 10)
         unit = "bits" if "entropy" in name else "letter score"
         st.dataframe(
             pd.DataFrame(
@@ -135,8 +152,11 @@ with explain_tab:
         "Pick any allowed word to see how it would split the answers that are still possible "
         "(using the guesses from the Solve tab). More, smaller groups = more information."
     )
-    state = current_state()
-    default = EntropyStrategy(table).choose(state)
+    analysis = current_analysis()
+    state = analysis.state
+    if analysis.expanded:
+        st.info(FALLBACK_NOTE)
+    default = analysis.strategy("entropy").choose(state)
     word = st.text_input("Word to explain", value=default, max_chars=5).strip().lower()
     if not vocab.is_guess(word):
         st.warning("Not an allowed guess.")

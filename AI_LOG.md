@@ -79,3 +79,23 @@ One entry per session in which I used an LLM.
   - We checked that the deterministic test really fails when `GameState.apply` ignores the table (1 failure).
   - We re-ran the earlier three injected bugs against the larger suite. The "entropy only scores candidates" bug now fails 8 tests instead of 7, because the new test expects the non-candidate "clown". SPEC.md section 5 was corrected to match.
 - **Docs.** SPEC.md section 3 now says which tests enforce the complexity budget, and the README test count was updated from 55 to 58. The model re-checked SPEC.md's numbers against the code and the timing output. I still have to read it myself before submitting, as the instructions ask.
+
+## December 11, 2026 (later): Fallback when the answer pool is ruled out (Claude Code, Claude Opus 5.5)
+
+**What happened:** I played a real puzzle with the assistant: "tares" all gray, then "could" with C and L yellow. The app stopped with "No answer in the pool matches that feedback." I asked the model why.
+
+**What the model found:** The five allowed words that fit (filch, flick, lynch, milch, zilch) never appear in the five novels, so none of them is in the 1,698-word answer pool. After my third guess, "flick", only milch and zilch were left. SPEC.md already listed this as a limitation. I decided it was worth fixing, because it made the tool useless on a real puzzle.
+
+**What I asked:** Add a fallback: when no pool word fits, search all 5,189 allowed words instead.
+
+**What the model produced:**
+- A new `Assistant` class (`guess_assistant/assistant.py`). It first replays the history against the pool. If nothing survives, it replays the same history against an expanded vocabulary where every allowed word may be the answer.
+- The CLI and the Streamlit app now use it and show a notice when the fallback is in effect.
+- Seven tests in `tests/test_assistant_fallback.py`, including one that pins my real game.
+
+**What I kept, changed, and why:**
+- **Speed of the second table.** The expanded table is 5,189 × 5,189. With the original build it took about 15 s, too slow to appear in the middle of a game. The model found the cost was recounting every answer's letters once per guess. It changed the build to count them once and subtract the greens for each guess. The primary table now builds in under 1 s and the expanded one in about 1.9 s. The model checked the faster build against the scalar rule on 30,000 random pairs, and the existing table-equality tests still pass. Dropping the green subtraction makes 7 tests fail.
+- **One of the new tests was wrong at first.** I had typed the feedback for a tiny example by hand and got it wrong. The test now computes the feedback with `Feedback.between`, so it cannot have that mistake.
+- **Checking the new tests.** The model broke the Assistant in two ways (never fall back; always use the expanded pool), and each made 3 fallback tests fail. It then re-ran all the earlier injected bugs against the new 65-test suite and updated the counts in SPEC.md section 5.
+- **Timing numbers.** It re-ran `scripts/timing.py` and updated the numbers in SPEC.md. The full benchmark time varied between runs (30–60 s), so the SPEC now gives a range instead of one number.
+- **Limitations, rewritten honestly.** SPEC.md now says that after a fallback every allowed word counts as equally likely, including obscure and some vulgar SCOWL entries. It also says that a word missing from the SCOWL list can still never be found.

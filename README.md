@@ -34,7 +34,7 @@ python scripts/fetch_data.py
 pytest
 ```
 
-There are 58 tests and they take about 15 seconds. The first few seconds go to building the 5,189 × 1,698 feedback table.
+There are 65 tests and they take about 20 seconds. Building the 5,189 × 1,698 and 5,189 × 5,189 feedback tables takes the first few seconds.
 
 ## Start the interface
 
@@ -48,7 +48,7 @@ Then open http://localhost:8501. The app has four tabs:
 
 | Tab | What it does |
 |---|---|
-| **Solve** | Enter each guess and its colours; see the remaining answers and the ranked next guesses (entropy or baseline). |
+| **Solve** | Enter each guess and its colours; see the remaining answers and the ranked next guesses (entropy or baseline). If no common word fits, it says so and searches all 5,189 allowed words instead. |
 | **Explain a guess** | See how any word would split the remaining answers into feedback groups. |
 | **Compare strategies** | Self-play benchmark of both strategies on the same hidden answers. |
 | **Word data** | Letter statistics, letter-by-position counts, and word lookup. |
@@ -81,6 +81,7 @@ guess_assistant/
   data.py        loading and cleaning the raw files
   vocabulary.py  Vocabulary: allowed guesses, answer pool, frequencies
   patterns.py    PatternTable: precomputed feedback codes
+  assistant.py   Assistant: replays feedback, falls back to all allowed words
   game.py        GameState: the candidate filter
   strategies.py  FrequencyStrategy, EntropyStrategy, top-k heap
   simulate.py    self-play and benchmarks

@@ -33,20 +33,33 @@ def _encode(words: Sequence[str]) -> np.ndarray:
     ).astype(np.int8)
 
 
-def codes_for_guess(guess: str, answer_letters: np.ndarray) -> np.ndarray:
-    """Feedback codes of ``guess`` against every answer row of ``answer_letters``.
-
-    ``answer_letters`` is the (n, L) output of ``_encode``. Returns an int array
-    of length n. O(n * L) NumPy work.
-    """
+def letter_counts(answer_letters: np.ndarray) -> np.ndarray:
+    """(n, 26) count of each letter in each answer. Computed once per answer list."""
     n = answer_letters.shape[0]
-    g = _encode([guess])[0]
-    greens = answer_letters == g  # (n, L)
-    # Count each answer's letters that are not matched green.
-    remaining = np.zeros((n, 26), dtype=np.int8)
+    counts = np.zeros((n, 26), dtype=np.int8)
     rows = np.arange(n)
     for i in range(WORD_LENGTH):
-        np.add.at(remaining, (rows, answer_letters[:, i]), ~greens[:, i])
+        np.add.at(counts, (rows, answer_letters[:, i]), 1)
+    return counts
+
+
+def codes_for_guess(guess: str, answer_letters: np.ndarray, answer_counts: np.ndarray | None = None) -> np.ndarray:
+    """Feedback codes of ``guess`` against every answer row of ``answer_letters``.
+
+    ``answer_letters`` is the (n, L) output of ``_encode``; ``answer_counts`` is
+    ``letter_counts(answer_letters)``, passed in so a table build computes it
+    once instead of once per guess. Returns an int array of length n.
+    O(n * L) NumPy work.
+    """
+    if answer_counts is None:
+        answer_counts = letter_counts(answer_letters)
+    g = _encode([guess])[0]
+    greens = answer_letters == g  # (n, L)
+    # Letters of each answer not matched green: a green at position i always
+    # uses up one copy of the guess letter g[i].
+    remaining = answer_counts.copy()
+    for i in range(WORD_LENGTH):
+        remaining[:, g[i]] -= greens[:, i]
     yellows = np.zeros_like(greens)
     for i in range(WORD_LENGTH):
         letter = g[i]
@@ -71,9 +84,10 @@ class PatternTable:
         """Build the table in O(G * A * L) vectorised work."""
         self.vocab = vocab
         answer_letters = _encode(vocab.answers)
+        answer_counts = letter_counts(answer_letters)
         matrix = np.empty((len(vocab.guesses), len(vocab.answers)), dtype=np.uint8)
         for i, guess in enumerate(vocab.guesses):
-            matrix[i] = codes_for_guess(guess, answer_letters)
+            matrix[i] = codes_for_guess(guess, answer_letters, answer_counts)
         matrix.setflags(write=False)
         self.matrix = matrix
 

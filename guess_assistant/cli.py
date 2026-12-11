@@ -21,11 +21,12 @@ import time
 from collections import Counter
 from typing import List, Tuple
 
+from .assistant import Analysis, Assistant
 from .feedback import Feedback
 from .game import GameState, InconsistentFeedbackError
 from .patterns import PatternTable
 from .simulate import benchmark
-from .strategies import EntropyStrategy, FrequencyStrategy, Strategy, explain_guess
+from .strategies import EntropyStrategy, FrequencyStrategy, explain_guess
 from .vocabulary import Vocabulary
 
 
@@ -53,15 +54,16 @@ def load() -> Tuple[Vocabulary, PatternTable]:
     return vocab, table
 
 
-def make_strategy(name: str, table: PatternTable) -> Strategy:
-    return EntropyStrategy(table) if name == "entropy" else FrequencyStrategy()
+FALLBACK_NOTE = ("note: no word in the 1,698-word answer pool fits this feedback, so the answer is probably "
+                 "an uncommon word; searching all 5,189 allowed words instead.")
 
 
-def build_state(vocab: Vocabulary, table: PatternTable, history: str) -> GameState:
-    state = GameState.new(vocab)
-    for guess, fb in parse_history(history):
-        state = state.apply(guess, fb, table)
-    return state
+def analyse(vocab: Vocabulary, table: PatternTable, history: str) -> Analysis:
+    """Replay a history string, falling back to every allowed word if the answer pool is ruled out."""
+    analysis = Assistant(vocab, table).analyse(parse_history(history))
+    if analysis.expanded:
+        print(FALLBACK_NOTE)
+    return analysis
 
 
 def print_candidates(state: GameState, limit: int = 30) -> None:
@@ -82,9 +84,10 @@ def cmd_stats(args, vocab, table) -> None:
 
 
 def cmd_suggest(args, vocab, table) -> None:
-    state = build_state(vocab, table, args.history)
+    analysis = analyse(vocab, table, args.history)
+    state = analysis.state
     print_candidates(state)
-    strategy = make_strategy(args.strategy, table)
+    strategy = analysis.strategy(args.strategy)
     unit = "bits" if args.strategy == "entropy" else "letter score"
     print(f"Top {args.k} guesses by {strategy.name} ({unit}):")
     for rank, s in enumerate(strategy.rank(state, args.k), 1):
@@ -94,7 +97,7 @@ def cmd_suggest(args, vocab, table) -> None:
 
 
 def cmd_explain(args, vocab, table) -> None:
-    state = build_state(vocab, table, args.history)
+    state = analyse(vocab, table, args.history).state
     guess = args.word.lower()
     if not vocab.is_guess(guess):
         raise ValueError(f"{guess!r} is not an allowed guess")
@@ -121,11 +124,13 @@ def cmd_benchmark(args, vocab, table) -> None:
 
 
 def cmd_solve(args, vocab, table) -> None:
-    strategy = make_strategy(args.strategy, table)
-    state = GameState.new(vocab)
+    assistant = Assistant(vocab, table)
+    history: List[Tuple[str, Feedback]] = []
+    analysis = assistant.analyse(history)
     print("Enter feedback as g/y/b (e.g. gybbb). Type 'q' to quit.")
     while True:
-        suggestion = strategy.choose(state)
+        state = analysis.state
+        suggestion = analysis.strategy(args.strategy).choose(state)
         print(f"\nSuggested guess: {suggestion.upper()}   ({len(state)} candidates left)")
         guess = input("Your guess [enter = suggestion]: ").strip().lower() or suggestion
         if guess == "q":
@@ -134,10 +139,16 @@ def cmd_solve(args, vocab, table) -> None:
         if text == "q":
             return
         try:
-            state = state.apply(guess, Feedback.from_string(text), table)
+            if not vocab.is_guess(guess):
+                raise ValueError(f"{guess!r} is not an allowed guess")
+            new = assistant.analyse(history + [(guess, Feedback.from_string(text))])
         except (ValueError, InconsistentFeedbackError) as exc:
             print(f"  ! {exc}")
             continue
+        if new.expanded and not analysis.expanded:
+            print(FALLBACK_NOTE)
+        analysis, state = new, new.state
+        history.append((guess, Feedback.from_string(text)))
         if state.is_solved:
             print(f"Solved in {len(state.history)} guesses.")
             return

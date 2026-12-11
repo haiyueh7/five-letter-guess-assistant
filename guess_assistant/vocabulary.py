@@ -17,9 +17,11 @@ class Vocabulary:
         * ``guesses`` is sorted, has no duplicates, and every word is five
           lowercase letters.
         * ``answers`` is sorted and is a subset of ``guesses``.
-        * a guess word is an answer exactly when its corpus count is at least
-          ``min_count``. This keeps obscure words (e.g. "abbes") guessable
-          without treating them as plausible hidden answers.
+        * unless ``answers`` is given explicitly, a guess word is an answer
+          exactly when its corpus count is at least ``min_count``. This keeps
+          obscure words (e.g. "abbes") guessable without treating them as
+          plausible hidden answers. (The Assistant's fallback passes
+          ``answers=guesses`` to make every allowed word a possible answer.)
         * ``guess_index[w]`` is the position of ``w`` in ``guesses`` and
           ``answer_index[w]`` its position in ``answers``.
     """

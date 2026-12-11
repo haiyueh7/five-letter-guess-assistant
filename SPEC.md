@@ -14,15 +14,19 @@
 - For any one guess, a breakdown of how it would split the remaining answers into feedback groups.
 - A self-play benchmark comparing the two strategies over the same hidden answers.
 - Vocabulary statistics: letter shares, letter-by-position counts, and word lookup.
+- A notice whenever the feedback has ruled out the whole answer pool and the assistant has widened its search to every allowed word (see "Fallback" below).
 
 **What it guarantees.**
 - The filter never removes an answer that matches all the feedback, and it never keeps one that does not.
+- If no pool word fits the feedback but some allowed word does, the assistant does not stop. It repeats the same filter over all 5,189 allowed words, and the candidates are then exactly the allowed words consistent with the feedback. It reports an error only when no allowed word fits at all, which means the colours were entered wrongly.
 - The entropy strategy returns a guess with the maximum one-step expected information over all 5,189 allowed guesses. Ties are broken deterministically.
 - The entropy strategy solves every answer in the pool within 6 guesses (measured: worst case 6, section 3).
 
 **What it does not guarantee.**
 - It is not optimal over a whole game. Entropy maximisation is greedy and looks one step ahead, so a different guess might occasionally finish sooner.
-- The answer pool is a proxy built from 19th-century novels. It is not any official game's answer list. If the real answer is a word the pool excludes (for example "abbot", which never appears in the corpus), the assistant reports inconsistent feedback instead of finding it.
+- The answer pool is a proxy built from 19th-century novels. It is not any official game's answer list. Modern words such as "zilch" never appear in the corpus. The fallback still finds such answers, but only once the feedback has ruled out every pool word. Until then the assistant keeps steering toward pool words, so an out-of-pool answer can take extra guesses.
+- A word missing from the SCOWL list itself can never be found. It cannot even be typed as a guess.
+- After the fallback, all 5,189 words count as equally likely, including obscure ones ("milch") and some vulgar entries in the SCOWL list. The ranking does not prefer familiar words.
 - Every candidate is treated as equally likely. Corpus frequency is only used to sort the display.
 
 ## 2. Data contract
@@ -61,6 +65,15 @@ Choose the next guess by **expected information gain (entropy)**:
 
 The feedback for every (guess, answer) pair is **precomputed once** into a `PatternTable`. This is a G × A `uint8` matrix (5,189 × 1,698 ≈ 8.8 MB), built row by row with NumPy. Each turn, the scorer slices the candidate columns and builds all G histograms with a single `bincount`.
 
+### Fallback when the answer pool is ruled out
+Real case (a puzzle played on December 11, 2026):
+- After `tares` ⬜⬜⬜⬜⬜ and `could` 🟨⬜⬜🟨⬜, no pool word fits. The allowed words that do fit are filch, flick, lynch, milch and zilch, and none of them appears in the novels.
+- `Assistant.analyse` (`guess_assistant/assistant.py`) first replays the history against the pool. When that comes up empty, it replays the same history against an *expanded* vocabulary, where every allowed guess is a possible answer, using a second PatternTable of size 5,189 × 5,189 (≈ 27 MB).
+- That table is built lazily, only the first time a fallback is needed (about 1.9 s), and then reused.
+- After `flick` ⬜🟨🟨🟩⬜, the candidates are milch and zilch.
+
+The entropy strategy, the filter and the falsification guarantees are unchanged. They simply run on the expanded table. `tests/test_assistant_fallback.py` pins this real game.
+
 ### Alternative considered
 **Letter-frequency scoring**, the straightforward approach:
 - For each letter, count how many candidates contain it.
@@ -92,26 +105,28 @@ G = allowed guesses (5,189), A = answers (1,698), C = current candidates, L = 5.
 
 | Operation | Chosen: entropy + PatternTable | Alternative: frequency |
 |---|---|---|
-| Startup | build table O(G·A·L), vectorised: **2.6 s** | none |
+| Startup | build table O(G·A·L), vectorised: **under 1 s** (expanded table O(G²·L), about 1.9 s, only on fallback) | none |
 | Score one turn | O(G·C) lookups + O(G·243) entropy sums | O(C·L) |
 | Filter after feedback | O(C): compare one table row slice | O(C·L) with the scalar rule (same filter, no table) |
 | Pick top k | O(G log k) with a size-k heap (`heapq`) | O(C log k) |
-| Memory | O(G·A) ≈ 8.8 MB, plus O(G·C) per turn | O(C) |
+| Memory | O(G·A) ≈ 8.8 MB, plus O(G·C) per turn (27 MB more after a fallback) | O(C) |
 
 ### Why the table is needed at this scale (measured, Apple arm64, Python 3.9)
 
 | Candidates C | Frequency | Entropy with table | Entropy without table (pure-Python dict buckets) |
 |---:|---:|---:|---:|
-| 50 | 0.12 ms | 12.6 ms | ≈ 1.3 s |
-| 200 | 0.47 ms | 17.6 ms | ≈ 4.9 s |
-| 800 | 1.8 ms | 35.9 ms | ≈ 19 s |
-| 1,698 (opening) | 3.8 ms | 67.6 ms | ≈ 41 s |
+| 50 | 0.12 ms | 16.0 ms | ≈ 1.3 s |
+| 200 | 0.45 ms | 15.7 ms | ≈ 4.9 s |
+| 800 | 1.8 ms | 36.1 ms | ≈ 22 s |
+| 1,698 (opening) | 3.8 ms | 62.1 ms | ≈ 42 s |
 
-The opening move has to evaluate 5,189 × 1,698 ≈ 8.8 million feedback patterns. Computing them on demand in Python takes about 41 s per turn, which is unusable in an interactive app and turns a full benchmark into hours. The table brings a turn down to under 70 ms, so the app responds immediately and the full 1,698-game benchmark runs in about 29 s.
+The opening move has to evaluate 5,189 × 1,698 ≈ 8.8 million feedback patterns. Computing them on demand in Python takes about 42 s per turn, which is unusable in an interactive app and turns a full benchmark into hours. The table brings a turn down to under 70 ms, so the app responds immediately and the full 1,698-game benchmark finishes in under a minute (30–60 s on the same machine, depending on load).
 
 The frequency baseline is still about 20× faster per turn. For small candidate sets (C ≤ 50) both feel instant, so there the choice comes down to guess quality, not speed.
 
-The no-table column is estimated from 100 guesses and scaled up. Building the table with the scalar rule in pure Python would take about 40 s, compared with 2.6 s using NumPy.
+The no-table column is estimated from 100 guesses and scaled up. Building the table with the scalar rule in pure Python would take about 40 s, compared with 0.4–0.9 s using NumPy.
+
+NumPy computes each answer's letter counts once and then subtracts the greens for each guess. An earlier version recounted the letters for every guess and took 2.6 s. That version would have needed about 15 s for the expanded table, too slow for the fallback.
 
 **The budget is also enforced by tests** (`tests/test_performance.py`):
 - With a table, filtering and entropy scoring must never call the per-pair rule. The test makes that rule raise an error and checks that the table path still produces the right answer.
@@ -133,7 +148,10 @@ Each of these plausible bugs was injected deliberately, and the suite catches ev
 
 | Injected bug | Failing tests |
 |---|---|
-| "Yellow if the letter appears anywhere in the answer" (the classic duplicate-letter bug) | 10 |
+| "Yellow if the letter appears anywhere in the answer" (the classic duplicate-letter bug) | 11 |
 | Entropy that only scores candidate words | 8 |
-| Heap tie-break that ignores "could be the answer" | 3 |
+| Heap tie-break that ignores "could be the answer" | 4 |
 | `GameState.apply` ignores the table and always uses the per-pair rule | 1 (`test_table_paths_never_use_the_scalar_rule`) |
+| Table build forgets to subtract greens from the remaining-letter counts | 7 |
+| Assistant never falls back (re-raises the pool error) | 3 (in `test_assistant_fallback.py`) |
+| Assistant always uses the expanded pool | 3 (in `test_assistant_fallback.py`) |
