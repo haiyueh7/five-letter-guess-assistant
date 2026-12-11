@@ -45,6 +45,37 @@ One entry per session in which I used an LLM.
   The code was then restored and all 55 tests pass. This result is recorded in SPEC.md section 5.
 - **Checking SPEC claims.** Before keeping the example words in SPEC.md ("abbot", "thine", "email", "peter"), we checked their status in the loaded vocabulary.
 
-**What I still need to do myself:**
+**What I still needed to do myself (at the end of that session):**
 - Read every module so that I can explain it in the video. The SPEC's "wills" example (10 guesses vs 5) and the falsification test are what I plan to demonstrate.
 - Review SPEC.md against the code once more before final submission.
+
+## December 8, 2026: Check-in PDF update (Claude Code, Claude Opus 5.5)
+
+**What I asked:**
+- Find the check-in PDF after I reorganized my course folder.
+- Explain what the PDF says and whether the check-in needs an AI log.
+- Translate the requirements and explain the grade targets.
+
+**What I kept, changed, and why:**
+- The model found a newer copy of the requirements (`capstone_what_to_submit.pdf`) in which the confirmation sentence had changed. I had it rebuild the PDF with the new sentence, so my submission quotes the current instructions exactly.
+- No project code changed in this session.
+- I asked which rubric category was weakest. The model said Complexity and Scale, because the complexity budget was only measured by a script, not checked by any test.
+
+## December 11, 2026: Final-submission pass (Claude Code, Claude Opus 5.5)
+
+**What I asked:** Finish everything needed for the final submission.
+
+**What the model produced:**
+- `tests/test_performance.py`, with three tests:
+  - **Deterministic test.** It makes the per-pair feedback rule raise an error, then checks that filtering and entropy scoring with the table still return the right answer: 39 candidates after "tares", with "clown" as the recommendation.
+  - **Opening budget.** One opening turn must take under 2 s.
+  - **Speed ratio.** The table path must be at least 10× faster than pure Python.
+- A video outline.
+
+**What I kept, changed, and why:**
+- **Timing limits.** I kept them loose on purpose: 2 s and 10×, against a measured 0.07 s and about 600×. The graders run the tests on their own machines, and a timing test that fails on a slow laptop would cost more than it proves.
+- **The deterministic test.** This is the stronger evidence, because it does not depend on the machine.
+- **Mutation checks.**
+  - We checked that the deterministic test really fails when `GameState.apply` ignores the table (1 failure).
+  - We re-ran the earlier three injected bugs against the larger suite. The "entropy only scores candidates" bug now fails 8 tests instead of 7, because the new test expects the non-candidate "clown". SPEC.md section 5 was corrected to match.
+- **Docs.** SPEC.md section 3 now says which tests enforce the complexity budget, and the README test count was updated from 55 to 58. The model re-checked SPEC.md's numbers against the code and the timing output. I still have to read it myself before submitting, as the instructions ask.

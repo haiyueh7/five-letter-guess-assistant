@@ -34,7 +34,7 @@ python scripts/fetch_data.py
 pytest
 ```
 
-There are 55 tests and they take about 15 seconds. The first few seconds go to building the 5,189 × 1,698 feedback table.
+There are 58 tests and they take about 15 seconds. The first few seconds go to building the 5,189 × 1,698 feedback table.
 
 ## Start the interface
 

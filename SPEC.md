@@ -113,6 +113,13 @@ The frequency baseline is still about 20× faster per turn. For small candidate 
 
 The no-table column is estimated from 100 guesses and scaled up. Building the table with the scalar rule in pure Python would take about 40 s, compared with 2.6 s using NumPy.
 
+**The budget is also enforced by tests** (`tests/test_performance.py`):
+- With a table, filtering and entropy scoring must never call the per-pair rule. The test makes that rule raise an error and checks that the table path still produces the right answer.
+- One opening turn must finish in under 2 s.
+- The table path must be at least 10× faster than the pure-Python alternative.
+
+The margins are wide on purpose, so a slower grading machine still passes.
+
 ## 4. Falsification line
 
 **If, for any answer in the pool, filtering on the feedback a guess produces against that answer removes the answer from the candidates, or the recommended guess has lower expected information than an exhaustive search over all 5,189 guesses finds, the system does not meet its spec.**
@@ -127,5 +134,6 @@ Each of these plausible bugs was injected deliberately, and the suite catches ev
 | Injected bug | Failing tests |
 |---|---|
 | "Yellow if the letter appears anywhere in the answer" (the classic duplicate-letter bug) | 10 |
-| Entropy that only scores candidate words | 7 |
+| Entropy that only scores candidate words | 8 |
 | Heap tie-break that ignores "could be the answer" | 3 |
+| `GameState.apply` ignores the table and always uses the per-pair rule | 1 (`test_table_paths_never_use_the_scalar_rule`) |
