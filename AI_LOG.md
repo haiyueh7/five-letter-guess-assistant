@@ -5,13 +5,13 @@ One entry per session in which I used an LLM.
 ## October 16, 2026: Pre-proposal ideas, data checks, translation, PDF export (OpenAI Codex)
 
 **What I asked:**
-- Explain the capstone requirements and draft three project ideas from my interests: guessing games, birdwatching, and puzzles in mystery novels.
+- Explain the capstone requirements and draft three project ideas: guessing games, birdwatching, and puzzles in mystery novels.
 - Strengthen each idea's DS&A comparison.
 - Check that each data source could actually be reached.
 - Translate the draft and export it as PDF.
 
 **What I kept, changed, and why:**
-- I picked the three domains and dropped an earlier music/film idea because it didn't match my interests.
+- After evaluating the three drafts, I decided on the guessing game.
 - The model downloaded samples of each source and wrote small feasibility scripts. These found 5,189 five-letter words in the SCOWL list, a decodable Gutenberg novel, and eBird samples. The eBird API refused a request without a key (HTTP 403).
 - I kept those results as evidence. I also kept the cautious wording that bird recommendations would be historical, not "current".
 - The full history of this session is in the pre-proposal folder's own log.
@@ -95,7 +95,7 @@ One entry per session in which I used an LLM.
 
 **What I kept, changed, and why:**
 - **Speed of the second table.** The expanded table is 5,189 × 5,189. With the original build it took about 15 s, too slow to appear in the middle of a game. The model found the cost was recounting every answer's letters once per guess. It changed the build to count them once and subtract the greens for each guess. The primary table now builds in under 1 s and the expanded one in about 1.9 s. The model checked the faster build against the scalar rule on 30,000 random pairs, and the existing table-equality tests still pass. Dropping the green subtraction makes 7 tests fail.
-- **One of the new tests was wrong at first.** I had typed the feedback for a tiny example by hand and got it wrong. The test now computes the feedback with `Feedback.between`, so it cannot have that mistake.
+- **One of the new tests was wrong at first.** The model had typed the feedback for a tiny example by hand and got it wrong. The test now computes the feedback with `Feedback.between`, so it cannot have that mistake.
 - **Checking the new tests.** The model broke the Assistant in two ways (never fall back; always use the expanded pool), and each made 3 fallback tests fail. It then re-ran all the earlier injected bugs against the new 65-test suite and updated the counts in SPEC.md section 5.
 - **Timing numbers.** It re-ran `scripts/timing.py` and updated the numbers in SPEC.md. The full benchmark time varied between runs (30–60 s), so the SPEC now gives a range instead of one number.
 - **Limitations, rewritten honestly.** SPEC.md now says that after a fallback every allowed word counts as equally likely, including obscure and some vulgar SCOWL entries. It also says that a word missing from the SCOWL list can still never be found.
@@ -117,6 +117,6 @@ One entry per session in which I used an LLM.
 
 **What I kept, changed, and why:**
 - **The threshold.** At Zipf ≥ 3.0, entropy still solves every pool answer, now with a worst case of 5. The baseline fails 48 of 2,581 games, against 14 of 1,698 before. That makes the case for entropy clearer.
-- **The blocklist is a judgement call.** The model drafted the list. I kept words that have a common ordinary meaning ("balls", "screw") and anatomical terms. SPEC.md says the list is hand-curated and may be imperfect.
+- **The blocklist is a judgement call.** The model drafted the list and chose to keep words that have a common ordinary meaning ("balls", "screw") and anatomical terms. SPEC.md says the list is hand-curated and may be imperfect.
 - **My real December 11 game still needs the fallback.** zilch has Zipf 2.47, below the threshold, so the fallback is still needed. The tests now pin that the pool still holds "flick" and "lynch" after two guesses, and that the fallback leaves milch and zilch after "flick".
 - **Re-checking.** Five tests had hard-coded the old data (for example 39 candidates after "tares"; now 74, with "plonk" recommended), and the model updated them. It re-injected all seven bugs, and each one is still caught (11, 6, 3, 1, 7, 3 and 4 failing tests). SPEC.md section 5 and every timing number were updated from a fresh `scripts/timing.py` run. I still need to read SPEC.md myself before submitting.
