@@ -1,0 +1,42 @@
+# Words removed from the vocabulary (neither guessable nor recommended).
+#
+# Rule: a word is listed when its main use is profanity, crude sexual slang,
+# or a slur against a group of people. Words with a common ordinary meaning
+# are kept even if they also have a vulgar sense (e.g. balls, screw, cocks,
+# chink, paddy, yanks), as are anatomical terms (penis, sperm).
+#
+# Hand-curated from the five-letter words of the SCOWL list; see SPEC.md,
+# section 2. One word per line; lines starting with '#' are comments.
+asses
+bitch
+boobs
+clits
+coons
+cunts
+dagos
+dicks
+dildo
+dykes
+fagot
+fucks
+gooks
+homos
+honky
+horny
+kikes
+kraut
+milfs
+nigga
+pervs
+poofs
+porno
+prick
+pussy
+shits
+sluts
+spics
+titty
+turds
+twats
+wanks
+whore

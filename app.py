@@ -6,7 +6,7 @@ Four views:
 1. Solve        - enter guesses and feedback, see remaining answers and ranked next guesses.
 2. Explain      - see exactly how one guess would split the remaining answers.
 3. Compare      - self-play benchmark of the frequency baseline vs. expected information.
-4. Word data    - letter statistics and corpus frequencies of the vocabulary.
+4. Word data    - letter statistics and word frequencies of the vocabulary.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def load():
     return vocab, PatternTable(vocab)
 
 
-@st.cache_resource(show_spinner="No answer-pool word fits; building the table for all 5,189 words (a few seconds)...")
+@st.cache_resource(show_spinner="No answer-pool word fits; building the table for every allowed word (a few seconds)...")
 def load_expanded():
     full = expanded_vocabulary(vocab)
     return full, PatternTable(full)
@@ -45,10 +45,9 @@ def load_expanded():
 
 vocab, table = load()
 assistant = Assistant(vocab, table, expanded_loader=load_expanded)
-STRATEGY_NAMES = {"Expected information (entropy)": "entropy", "Letter frequency (baseline)": "frequency"}
 FALLBACK_NOTE = (
-    "No word in the 1,698-word answer pool fits this feedback, so the answer is probably an uncommon word "
-    "(for example, \"zilch\" never appears in the five novels). Now searching all 5,189 allowed words."
+    f"No word in the {len(vocab.answers):,}-word answer pool fits this feedback, so the answer is probably a rare word "
+    f"(for example \"zilch\", Zipf 2.47). Now searching all {len(vocab.guesses):,} allowed words."
 )
 
 if "history" not in st.session_state:
@@ -76,13 +75,13 @@ def tiles(word: str, fb: Feedback) -> str:
 
 def candidates_frame(state: GameState) -> pd.DataFrame:
     rows = [(w, vocab.frequency(w)) for w in state.candidate_words]
-    return pd.DataFrame(rows, columns=["word", "corpus count"]).sort_values("corpus count", ascending=False)
+    return pd.DataFrame(rows, columns=["word", "Zipf frequency"]).sort_values("Zipf frequency", ascending=False)
 
 
 st.title("🔤 Five-Letter Guess Assistant")
 st.caption(
     f"{len(vocab.guesses):,} allowed guesses from the SCOWL American English list · "
-    f"{len(vocab.answers):,} plausible answers (words appearing at least {vocab.min_count}× in five Project Gutenberg novels)"
+    f"{len(vocab.answers):,} likely answers (wordfreq Zipf frequency ≥ {vocab.min_zipf}, about once per million words)"
 )
 
 solve_tab, explain_tab, compare_tab, data_tab = st.tabs(["Solve", "Explain a guess", "Compare strategies", "Word data"])
@@ -132,9 +131,10 @@ with solve_tab:
 
     with right:
         st.subheader("What to guess next")
-        name = st.radio("Strategy", list(STRATEGY_NAMES), horizontal=True)
-        ranked = analysis.strategy(STRATEGY_NAMES[name]).rank(state, 10)
-        unit = "bits" if "entropy" in name else "letter score"
+        st.caption("Ranked by expected information (entropy): it solves every pool answer within "
+                   "six guesses. The letter-frequency baseline is in the Compare strategies tab.")
+        ranked = analysis.strategy("entropy").rank(state, 10)
+        unit = "bits"
         st.dataframe(
             pd.DataFrame(
                 [(s.word, round(s.score, 3), "✓" if s.is_candidate else "") for s in ranked],
@@ -223,11 +223,11 @@ with data_tab:
         if q:
             st.write(
                 f"**{q}** — allowed guess: {'yes' if vocab.is_guess(q) else 'no'} · "
-                f"answer pool: {'yes' if vocab.is_answer(q) else 'no'} · corpus count: {vocab.frequency(q)}"
+                f"answer pool: {'yes' if vocab.is_answer(q) else 'no'} · Zipf frequency: {vocab.frequency(q):.2f}"
             )
         st.subheader("Most common answers")
         st.dataframe(
             pd.DataFrame(sorted(((w, vocab.frequency(w)) for w in vocab.answers), key=lambda x: -x[1])[:50],
-                         columns=["word", "corpus count"]),
+                         columns=["word", "Zipf frequency"]),
             hide_index=True, width="stretch", height=300,
         )

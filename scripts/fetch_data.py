@@ -1,23 +1,31 @@
-"""Download the raw data files used by the guessing assistant.
+"""Download and generate the data files used by the guessing assistant.
 
 Run from the repository root:
 
     python scripts/fetch_data.py
 
-The files are also committed under ``data/raw/``, so this script is only
-needed to reproduce them from the original sources. Each download is checked
-against a recorded SHA-256 hash when one is known; a mismatch is reported but
-the file is still saved so the user can inspect it.
+All outputs are also committed under ``data/raw/``, so this script is only
+needed to reproduce them from the original sources. It does two things:
+
+1. Downloads the SCOWL American English word list (pinned release) and its
+   copyright notice, checking the word list against a recorded SHA-256 hash.
+2. Writes ``data/raw/wordfreq_en_zipf.tsv``: the wordfreq Zipf frequency of
+   every five-letter word in that list. This step needs the optional package
+   in ``requirements-data.txt`` (``pip install -r requirements-data.txt``);
+   the app and tests only read the TSV and never import wordfreq.
 """
 
 from __future__ import annotations
 
 import hashlib
+import re
 import sys
 import urllib.request
 from pathlib import Path
 
 RAW_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
+WORDFREQ_VERSION = "3.1.1"
+ZIPF_FILE = "wordfreq_en_zipf.tsv"
 
 # (file name, URL, expected sha256 or None)
 SOURCES = [
@@ -31,12 +39,6 @@ SOURCES = [
         "https://raw.githubusercontent.com/en-wl/wordlist-diff/rel-2026.02.25/Copyright",
         None,
     ),
-    # Project Gutenberg public-domain novels used to estimate word frequency.
-    ("pg1661.txt", "https://www.gutenberg.org/cache/epub/1661/pg1661.txt", None),
-    ("pg1342.txt", "https://www.gutenberg.org/cache/epub/1342/pg1342.txt", None),
-    ("pg2701.txt", "https://www.gutenberg.org/cache/epub/2701/pg2701.txt", None),
-    ("pg84.txt", "https://www.gutenberg.org/cache/epub/84/pg84.txt", None),
-    ("pg98.txt", "https://www.gutenberg.org/cache/epub/98/pg98.txt", None),
 ]
 
 
@@ -53,10 +55,35 @@ def fetch(name: str, url: str, expected: str | None) -> bool:
     return ok
 
 
+def write_zipf_table() -> bool:
+    """Write the Zipf frequency of every five-letter word in en_US.txt. If wordfreq is missing, keep the committed file."""
+    try:
+        import wordfreq
+        from importlib.metadata import version
+        installed = version("wordfreq")
+    except ImportError:
+        print(f"wordfreq is not installed; kept the committed {ZIPF_FILE}. "
+              "To regenerate it: pip install -r requirements-data.txt")
+        return True
+    if installed != WORDFREQ_VERSION:
+        print(f"warning: wordfreq {installed} installed, data was pinned to {WORDFREQ_VERSION}")
+    words = sorted({line.strip() for line in open(RAW_DIR / "en_US.txt", encoding="utf-8")
+                    if re.fullmatch(r"[a-z]{5}", line.strip())})
+    lines = [f"# wordfreq {installed}: zipf_frequency(word, 'en') for the five-letter words of en_US.txt",
+             "# Zipf = log10(occurrences per billion words); 3.0 = once per million words.",
+             "# Source: wordfreq by Robyn Speer, https://github.com/rspeer/wordfreq (data CC BY-SA 4.0).",
+             "word\tzipf"]
+    lines += [f"{w}\t{wordfreq.zipf_frequency(w, 'en'):.2f}" for w in words]
+    (RAW_DIR / ZIPF_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"{ZIPF_FILE:24s} {len(words):>9,d} words")
+    return True
+
+
 def main() -> int:
-    """Download every source; return a non-zero exit code on any hash mismatch."""
+    """Download the sources and regenerate the Zipf table; non-zero exit on a hash mismatch."""
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     results = [fetch(*source) for source in SOURCES]
+    results.append(write_zipf_table())
     return 0 if all(results) else 1
 
 

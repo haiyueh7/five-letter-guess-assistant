@@ -1,16 +1,16 @@
 """Assistant: replays a game's feedback, falling back to every allowed word when needed.
 
-The answer pool (words seen at least twice in the Gutenberg corpus) is a
-proxy. A real puzzle's answer can be a word the pool leaves out, such as
-"zilch", which never appears in the five novels. Then the feedback rules out
+The answer pool (words with wordfreq Zipf frequency >= 3.0) is a proxy. A real
+puzzle's answer can be a rarer word the pool leaves out, such as "zilch"
+(Zipf 2.47). Then the feedback rules out
 every pool word, and a pool-only assistant can do nothing but report an error.
 
 The Assistant first replays the history against the answer pool. If no pool
 word survives, it replays the same history against the *expanded* pool, which
-is all 5,189 allowed guesses, every one treated as a possible answer. Only if
+is every allowed guess (5,156 words), each one treated as a possible answer. Only if
 that is also empty is the feedback really impossible.
 
-The expanded PatternTable is 5,189 x 5,189 (about 27 MB) and takes a few
+The expanded PatternTable is 5,156 x 5,156 (about 27 MB) and takes a few
 seconds to build. It is built lazily, the first time a fallback is needed,
 and then reused.
 """
@@ -51,8 +51,8 @@ class Analysis:
 
 
 def expanded_vocabulary(vocab: Vocabulary) -> Vocabulary:
-    """Same guesses and counts as ``vocab``, but every allowed guess may be the answer."""
-    return Vocabulary(vocab.guesses, vocab.counts, min_count=0, answers=vocab.guesses)
+    """Same guesses and frequencies as ``vocab``, but every allowed guess may be the answer."""
+    return Vocabulary(vocab.guesses, vocab.zipf, min_zipf=0.0, answers=vocab.guesses)
 
 
 class Assistant:

@@ -3,7 +3,7 @@
 Modules
 -------
 feedback    Feedback colouring rules (green / yellow / gray) and the Feedback class.
-data        Loading and cleaning the raw word list and Project Gutenberg corpus.
+data        Loading and cleaning the word list, wordfreq frequencies and blocklist.
 vocabulary  The Vocabulary class: allowed guesses, answer pool and word frequencies.
 patterns    PatternTable: precomputed feedback codes for every (guess, answer) pair.
 game        GameState: the set of answers still consistent with the feedback so far.

@@ -1,9 +1,10 @@
 """The fallback to every allowed word when the answer pool is ruled out.
 
 The motivating case is a real puzzle (December 11, 2026). After "tares" (all
-gray), "could" (C and L yellow) and "flick" (L, I yellow, C green), the only
-allowed words left are "milch" and "zilch". Neither appears in the five
-novels, so the answer pool alone has no candidate.
+gray) and "could" (C and L yellow), the answer pool still holds "flick" and
+"lynch". After "flick" (L, I yellow, C green), the only allowed words left are
+"milch" (Zipf 2.16) and "zilch" (Zipf 2.47), both below the pool threshold of
+3.0, so the answer pool alone has no candidate.
 """
 
 import random
@@ -37,19 +38,25 @@ def test_real_game_falls_back_and_finds_the_answer(assistant):
 
 
 def test_fallback_candidates_are_exactly_the_consistent_allowed_words(assistant, real_vocab):
-    history = REAL_GAME[:2]
     expected = [w for w in real_vocab.guesses
-                if all(compute_code(g, w) == f.code for g, f in history)]
-    analysis = assistant.analyse(history)
+                if all(compute_code(g, w) == f.code for g, f in REAL_GAME)]
+    analysis = assistant.analyse(REAL_GAME)
     assert analysis.expanded
-    assert analysis.state.candidate_words == expected == ["filch", "flick", "lynch", "milch", "zilch"]
+    assert analysis.state.candidate_words == expected == ["milch", "zilch"]
+
+
+def test_pool_words_are_preferred_before_falling_back(assistant):
+    """After two guesses the pool still fits, so the rarer filch/milch/zilch are not offered yet."""
+    analysis = assistant.analyse(REAL_GAME[:2])
+    assert not analysis.expanded
+    assert analysis.state.candidate_words == ["flick", "lynch"]
 
 
 def test_no_fallback_while_the_pool_still_fits(assistant, real_table):
     analysis = assistant.analyse([("tares", fb("bybbb"))])
     assert not analysis.expanded
     assert analysis.table is real_table
-    assert len(analysis.state) == 39
+    assert len(analysis.state) == 74
 
 
 def test_pool_answers_are_never_pushed_into_fallback(assistant, real_vocab):
@@ -83,4 +90,5 @@ def test_expanded_table_is_built_lazily_and_once():
 def test_expanded_vocabulary_invariants(real_vocab):
     full = expanded_vocabulary(real_vocab)
     assert full.answers == full.guesses == real_vocab.guesses
-    assert full.frequency("zilch") == real_vocab.frequency("zilch") == 0
+    assert full.frequency("zilch") == real_vocab.frequency("zilch") == 2.47
+    assert full.is_answer("zilch") and not real_vocab.is_answer("zilch")

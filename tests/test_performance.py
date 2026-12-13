@@ -6,7 +6,7 @@ Two kinds of check:
   fall back to the O(L) per-pair feedback rule. We make the scalar rule raise
   and confirm the fast paths still work.
 * Timing, with wide margins so a slower grading machine still passes: one
-  entropy turn at the full opening (5,189 guesses x 1,698 candidates) stays
+  entropy turn at the full opening (5,156 guesses x 2,581 candidates) stays
   under 2 s (measured about 0.07 s), and is at least 10x faster than the
   pure-Python dict-bucket alternative (measured about 600x).
 """
@@ -38,8 +38,8 @@ def scalar_rule_forbidden(monkeypatch):
 def test_table_paths_never_use_the_scalar_rule(real_vocab, real_table, scalar_rule_forbidden):
     fb = Feedback((0, 1, 0, 0, 0))  # built directly: Feedback.between would use the scalar rule
     state = GameState.new(real_vocab).apply("tares", fb, real_table)
-    assert len(state) == 39
-    assert EntropyStrategy(real_table).choose(state) == "clown"
+    assert len(state) == 74
+    assert EntropyStrategy(real_table).choose(state) == "plonk"
 
 
 def _best_of(fn, repeat=3):
@@ -59,7 +59,7 @@ def test_opening_turn_within_budget(real_vocab, real_table):
 
 
 def test_table_is_much_faster_than_pure_python(real_vocab, real_table):
-    """Pure Python is timed on 50 guesses and scaled to all 5,189 (a full run takes ~40 s)."""
+    """Pure Python is timed on 50 guesses and scaled to all 5,156 (a full run takes about a minute)."""
     state = GameState.new(real_vocab)
     words = state.candidate_words
     sample = real_vocab.guesses[:50]

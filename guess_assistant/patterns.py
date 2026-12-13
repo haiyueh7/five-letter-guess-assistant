@@ -4,10 +4,10 @@ Both strategies and the candidate filter ask the same question many times:
 "what feedback would guess g produce if the answer were a?" Computing it on
 demand costs O(L) Python work per pair. The expected-information strategy asks
 it for every guess against every remaining candidate on every turn, so with
-G = 5,189 guesses and A = 1,698 answers the first turn alone needs about 8.8
+G = 5,156 guesses and A = 2,581 answers the first turn alone needs about 13.3
 million evaluations.
 
-The table stores the answer as a ``uint8`` matrix of shape (G, A), about 8.8 MB.
+The table stores the answer as a ``uint8`` matrix of shape (G, A), about 13 MB.
 It is built with NumPy, one guess row at a time, vectorised over all answers,
 and follows exactly the same green-then-yellow rule as ``feedback.compute_colours``.
 """

@@ -99,3 +99,24 @@ One entry per session in which I used an LLM.
 - **Checking the new tests.** The model broke the Assistant in two ways (never fall back; always use the expanded pool), and each made 3 fallback tests fail. It then re-ran all the earlier injected bugs against the new 65-test suite and updated the counts in SPEC.md section 5.
 - **Timing numbers.** It re-ran `scripts/timing.py` and updated the numbers in SPEC.md. The full benchmark time varied between runs (30–60 s), so the SPEC now gives a range instead of one number.
 - **Limitations, rewritten honestly.** SPEC.md now says that after a fallback every allowed word counts as equally likely, including obscure and some vulgar SCOWL entries. It also says that a word missing from the SCOWL list can still never be found.
+
+## December 13, 2026: Replacing the novels with modern word frequencies (Claude Code, Claude Opus 5.5)
+
+**What I asked:** Could the answer pool come from a better word-frequency source than novels? After seeing the comparison, I chose wordfreq, asked for a filter for vulgar words, and decided the assistant should recommend only the entropy strategy, because the goal is to win, and the game allows six guesses.
+
+**What the model produced:**
+- **A comparison of two sources before changing anything.**
+  - Norvig's web word counts: rejected. Spam pages make "milfs" more frequent than "crane".
+  - wordfreq 3.1.1, which combines Wikipedia, subtitles, news, books, Twitter and Reddit: chosen.
+- **A new data pipeline.**
+  - `scripts/fetch_data.py` exports each word's wordfreq value to `data/raw/wordfreq_en_zipf.tsv`, which is committed, so graders never need wordfreq installed.
+  - `data.load_zipf` validates that file: header, malformed rows, duplicates, value range.
+  - The answer pool is now Zipf ≥ 3.0 (about once per million words): 2,581 words instead of 1,698.
+- **A blocklist** (`data/blocklist.txt`, 33 words) removed during cleaning, plus tests for the loaders and the blocklist.
+- **Entropy only in the Solve tab.** The Solve tab no longer offers the frequency strategy. The baseline stays in the Compare tab and the benchmark, because the comparison is the evidence for the choice.
+
+**What I kept, changed, and why:**
+- **The threshold.** At Zipf ≥ 3.0, entropy still solves every pool answer, now with a worst case of 5. The baseline fails 48 of 2,581 games, against 14 of 1,698 before. That makes the case for entropy clearer.
+- **The blocklist is a judgement call.** The model drafted the list. I kept words that have a common ordinary meaning ("balls", "screw") and anatomical terms. SPEC.md says the list is hand-curated and may be imperfect.
+- **My real December 11 game still needs the fallback.** zilch has Zipf 2.47, below the threshold, so the fallback is still needed. The tests now pin that the pool still holds "flick" and "lynch" after two guesses, and that the fallback leaves milch and zilch after "flick".
+- **Re-checking.** Five tests had hard-coded the old data (for example 39 candidates after "tares"; now 74, with "plonk" recommended), and the model updated them. It re-injected all seven bugs, and each one is still caught (11, 6, 3, 1, 7, 3 and 4 failing tests). SPEC.md section 5 and every timing number were updated from a fresh `scripts/timing.py` run. I still need to read SPEC.md myself before submitting.

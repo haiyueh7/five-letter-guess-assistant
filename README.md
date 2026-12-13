@@ -1,6 +1,6 @@
 # Five-Letter Guess Assistant
 
-This is the SI 507 capstone. It solves five-letter word guessing puzzles: give it your guesses and their green, yellow and gray feedback, and it lists the answers that are still possible and recommends the next guess. It compares two ways of choosing that guess: a letter-frequency baseline, and expected information gain (entropy) backed by a precomputed feedback table.
+This is the SI 507 capstone. It solves five-letter word guessing puzzles: give it your guesses and their green, yellow and gray feedback, and it lists the answers that are still possible and recommends the next guess. It recommends guesses by expected information gain (entropy), backed by a precomputed feedback table, and solves every answer in its pool within six guesses. A simpler letter-frequency strategy is kept as a baseline for comparison.
 
 See [SPEC.md](SPEC.md) for the system contract and [AI_LOG.md](AI_LOG.md) for the build log.
 
@@ -18,13 +18,15 @@ pip install -r requirements.txt
 
 ## Data
 
-The data files are already committed in `data/raw/` (about 4.7 MB):
-- the SCOWL American English word list
-- five public-domain Project Gutenberg novels
+The data files are already committed (about 1.1 MB):
+- `data/raw/en_US.txt`: the SCOWL American English word list (allowed guesses)
+- `data/raw/wordfreq_en_zipf.tsv`: how common each five-letter word is in modern English, exported from the [wordfreq](https://github.com/rspeer/wordfreq) package (decides the likely answers)
+- `data/blocklist.txt`: profanity and slurs removed from the vocabulary
 
-To download them again from the original sources and check their hashes:
+To download the word list again (with a hash check) and regenerate the frequency file:
 
 ```bash
+pip install -r requirements-data.txt   # only needed for this step
 python scripts/fetch_data.py
 ```
 
@@ -34,7 +36,7 @@ python scripts/fetch_data.py
 pytest
 ```
 
-There are 65 tests and they take about 20 seconds. Building the 5,189 × 1,698 and 5,189 × 5,189 feedback tables takes the first few seconds.
+There are 71 tests and they take about 15 seconds. Building the 5,156 × 2,581 and 5,156 × 5,156 feedback tables takes the first few seconds.
 
 ## Start the interface
 
@@ -48,7 +50,7 @@ Then open http://localhost:8501. The app has four tabs:
 
 | Tab | What it does |
 |---|---|
-| **Solve** | Enter each guess and its colours; see the remaining answers and the ranked next guesses (entropy or baseline). If no common word fits, it says so and searches all 5,189 allowed words instead. |
+| **Solve** | Enter each guess and its colours; see the remaining answers and the next guesses ranked by expected information. If no common word fits, it says so and searches all 5,156 allowed words instead. |
 | **Explain a guess** | See how any word would split the remaining answers into feedback groups. |
 | **Compare strategies** | Self-play benchmark of both strategies on the same hidden answers. |
 | **Word data** | Letter statistics, letter-by-position counts, and word lookup. |
@@ -71,7 +73,7 @@ Feedback letters: `g` = green, `y` = yellow, `b` = gray.
 python scripts/timing.py
 ```
 
-This takes about 2 minutes and writes `data/timing_results.json`.
+This takes about a minute and writes `data/timing_results.json`.
 
 ## Layout
 
@@ -90,9 +92,10 @@ app.py           Streamlit interface
 tests/           pytest suite
 scripts/         data download and timing scripts
 data/raw/        source data
+data/blocklist.txt  words removed during cleaning
 ```
 
 ## Data licences
 
 - The word list is © Kevin Atkinson and SCOWL contributors and is used under the permissive licence in `data/raw/WORDLIST_COPYRIGHT.txt`.
-- The novels are public domain in the USA, distributed by Project Gutenberg. Their licence headers are kept in each file.
+- The frequencies come from wordfreq by Robyn Speer (code Apache-2.0, data CC BY-SA 4.0); `wordfreq_en_zipf.tsv` is a derived table under the same data licence.

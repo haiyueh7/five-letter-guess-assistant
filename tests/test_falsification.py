@@ -3,7 +3,7 @@
 SPEC.md: "If, for any answer in the pool, filtering on the feedback a guess
 produces against that answer removes the answer from the candidates, or the
 recommended guess has lower expected information than an exhaustive search
-over all 5,189 guesses finds, the system does not meet its spec."
+over all 5,156 guesses finds, the system does not meet its spec."
 """
 
 import random
@@ -18,7 +18,7 @@ REPEATED_LETTER_GUESSES = ["geese", "llama", "eerie", "mamma", "sassy"]
 
 
 def test_every_answer_survives_filtering(real_vocab, real_table):
-    """All 1,698 answers, each with repeated-letter guesses plus two random ones.
+    """Every answer in the pool (2,581), each with repeated-letter guesses plus two random ones.
 
     Feedback is computed by the scalar rule (not the table), so a bug in the
     table's vectorised build would also show up here.
@@ -34,7 +34,7 @@ def test_every_answer_survives_filtering(real_vocab, real_table):
         assert answer in state.candidate_words, answer
 
 
-@pytest.mark.parametrize("opening,answer", [("tares", "point"), ("slate", "mercy"), ("crane", "hound")])
+@pytest.mark.parametrize("opening,answer", [("tares", "point"), ("slate", "mount"), ("crane", "hound")])
 def test_recommendation_matches_exhaustive_search(real_vocab, real_table, opening, answer):
     state = GameState.new(real_vocab).apply(opening, Feedback.between(opening, answer), real_table)
     words = state.candidate_words

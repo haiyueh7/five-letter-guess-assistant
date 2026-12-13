@@ -54,8 +54,8 @@ def load() -> Tuple[Vocabulary, PatternTable]:
     return vocab, table
 
 
-FALLBACK_NOTE = ("note: no word in the 1,698-word answer pool fits this feedback, so the answer is probably "
-                 "an uncommon word; searching all 5,189 allowed words instead.")
+FALLBACK_NOTE = ("note: no word in the answer pool fits this feedback, so the answer is probably a rare word; "
+                 "searching every allowed word instead.")
 
 
 def analyse(vocab: Vocabulary, table: PatternTable, history: str) -> Analysis:
@@ -74,13 +74,13 @@ def print_candidates(state: GameState, limit: int = 30) -> None:
 
 def cmd_stats(args, vocab, table) -> None:
     print(f"Allowed guesses : {len(vocab.guesses):,}")
-    print(f"Answer pool     : {len(vocab.answers):,} (corpus count >= {vocab.min_count})")
+    print(f"Answer pool     : {len(vocab.answers):,} (wordfreq Zipf >= {vocab.min_zipf})")
     letters = Counter(ch for w in vocab.answers for ch in set(w))
     print("Letters by share of answers containing them:")
     for ch, n in letters.most_common(args.top):
         print(f"  {ch}  {n / len(vocab.answers):6.1%}  {'#' * int(40 * n / len(vocab.answers))}")
     common = sorted(vocab.answers, key=lambda w: -vocab.frequency(w))[: args.top]
-    print("Most frequent answers in the corpus: " + ", ".join(f"{w}({vocab.frequency(w)})" for w in common))
+    print("Most frequent answers (Zipf): " + ", ".join(f"{w}({vocab.frequency(w):.2f})" for w in common))
 
 
 def cmd_suggest(args, vocab, table) -> None:
